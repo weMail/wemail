@@ -38,10 +38,10 @@ concurrency:
 run-name: wemail-app CI · ${{ github.event.client_payload.ref || inputs.ref }} · ${{ github.event.client_payload.sha || inputs.sha }}
 
 jobs:
-  pending:
+  report-start:
     runs-on: ubuntu-24.04
     steps:
-      - name: Mark the commit pending
+      - name: Report start to wemail-app
         env:
           GH_TOKEN: ${{ secrets.WEMAIL_APP_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -53,7 +53,7 @@ jobs:
             -f target_url="$RUN_URL"
 
   checks:
-    needs: pending
+    needs: report-start
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -117,7 +117,7 @@ jobs:
 
   # The unit suite split by file across four runners, beside the checks job.
   test:
-    needs: pending
+    needs: report-start
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
