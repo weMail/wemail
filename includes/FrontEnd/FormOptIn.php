@@ -215,15 +215,18 @@ class FormOptIn {
         }
 
         $label = trim( (string) $this->settings['woocommerce_label'] );
+        $label = '' !== $label ? $label : __( 'Subscribe me to email newsletter', 'wemail' );
 
         try {
             woocommerce_register_additional_checkout_field(
                 array(
-                    'id'       => self::BLOCK_CHECKOUT_FIELD,
-                    'label'    => '' !== $label ? $label : __( 'Subscribe me to email newsletter', 'wemail' ),
-                    'location' => 'order',
-                    'type'     => 'checkbox',
-                    'required' => false,
+                    'id'            => self::BLOCK_CHECKOUT_FIELD,
+                    'label'         => $label,
+                    // The checkout shows the text as set, without "(optional)" after it.
+                    'optionalLabel' => $label,
+                    'location'      => 'order',
+                    'type'          => 'checkbox',
+                    'required'      => false,
                 )
             );
         } catch ( \Exception $e ) {
