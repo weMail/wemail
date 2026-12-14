@@ -7,6 +7,11 @@ class FormOptIn {
     use Hooker;
 
     /**
+     * The opt-in checkbox of the WooCommerce block checkout (an additional checkout field).
+     */
+    const BLOCK_CHECKOUT_FIELD = 'wemail/opt-in';
+
+    /**
      * @var $settings
      */
     protected $settings;
@@ -55,6 +60,16 @@ class FormOptIn {
         if ( wemail_validate_boolean( $this->settings['woocommerce_enabled'] ) && class_exists( 'WooCommerce' ) ) {
             $this->add_filter( 'woocommerce_billing_fields', 'add_subscribe_field_woocommerce_billing_form' );
             $this->add_filter( 'woocommerce_new_order', 'save_subscriber_from_woocommerce_billing' );
+
+            // The block checkout (the default since WooCommerce 8.3) runs none of
+            // the hooks above: it takes the checkbox as an additional checkout field.
+            if ( did_action( 'woocommerce_init' ) ) {
+                $this->register_block_checkout_field();
+            } else {
+                $this->add_action( 'woocommerce_init', 'register_block_checkout_field' );
+            }
+
+            $this->add_action( 'woocommerce_store_api_checkout_order_processed', 'save_subscriber_from_block_checkout' );
         }
 
         if ( wemail_validate_boolean( $this->settings['comment_enabled'] ) ) {
@@ -181,23 +196,91 @@ class FormOptIn {
     public function save_subscriber_from_woocommerce_billing( $order_id ) {
         // phpcs:ignore WordPress.Security.NonceVerification.Missing
         if ( isset( $_POST['wemail_form_opt_in'] ) ) {
-            $order = wc_get_order( $order_id );
+            $this->subscribe_order_customer( wc_get_order( $order_id ) );
+        }
+    }
 
-            wemail()->subscriber->createOrUpdate(
+    /**
+     *  Add the checkbox to the block checkout, as an optional additional field
+     *  of the order (not of the customer, so it is never ticked in advance).
+     *  WooCommerce 8.9 is the first with the "order" location.
+     */
+    public function register_block_checkout_field() {
+        if ( ! function_exists( 'woocommerce_register_additional_checkout_field' ) ) {
+            return;
+        }
+
+        if ( ! defined( 'WC_VERSION' ) || version_compare( WC_VERSION, '8.9.0', '<' ) ) {
+            return;
+        }
+
+        $label = trim( (string) $this->settings['woocommerce_label'] );
+
+        try {
+            woocommerce_register_additional_checkout_field(
                 array(
-                    'first_name' => $order->get_billing_first_name(),
-                    'last_name'  => $order->get_billing_last_name(),
-                    'email'      => $order->get_billing_email(),
-                    'phone'      => $order->get_billing_phone(),
-                    'address1'   => $order->get_billing_address_1(),
-                    'address2'   => $order->get_billing_address_2(),
-                    'city'       => $order->get_billing_city(),
-                    'state'      => $order->get_billing_state(),
-                    'country'    => $order->get_billing_country(),
-                    'zip'        => $order->get_billing_postcode(),
-                    'list_id'    => $this->settings['woocommerce_list_id'],
+                    'id'       => self::BLOCK_CHECKOUT_FIELD,
+                    'label'    => '' !== $label ? $label : __( 'Subscribe me to email newsletter', 'wemail' ),
+                    'location' => 'order',
+                    'type'     => 'checkbox',
+                    'required' => false,
                 )
             );
+        } catch ( \Exception $e ) {
+            // The checkout keeps working without the checkbox.
+            return;
         }
+    }
+
+    /**
+     *  Save subscriber from the block checkout, when the buyer ticked the checkbox.
+     *
+     * @param \WC_Order $order
+     */
+    public function save_subscriber_from_block_checkout( $order ) {
+        if ( ! $order instanceof \WC_Order ) {
+            return;
+        }
+
+        $service = 'Automattic\WooCommerce\Blocks\Domain\Services\CheckoutFields';
+
+        if ( ! class_exists( 'Automattic\WooCommerce\Blocks\Package' ) || ! class_exists( $service ) ) {
+            return;
+        }
+
+        $fields = \Automattic\WooCommerce\Blocks\Package::container()->get( $service );
+
+        if ( true !== $fields->get_field_from_object( self::BLOCK_CHECKOUT_FIELD, $order, 'other' ) ) {
+            return;
+        }
+
+        $this->subscribe_order_customer( $order );
+    }
+
+    /**
+     *  Add an order's buyer to the checkout list, with their billing details.
+     *
+     * @param \WC_Order|false $order
+     */
+    protected function subscribe_order_customer( $order ) {
+        if ( ! $order ) {
+            return;
+        }
+
+        wemail()->subscriber->createOrUpdate(
+            array(
+                'first_name' => $order->get_billing_first_name(),
+                'last_name'  => $order->get_billing_last_name(),
+                'email'      => $order->get_billing_email(),
+                'phone'      => $order->get_billing_phone(),
+                'address1'   => $order->get_billing_address_1(),
+                'address2'   => $order->get_billing_address_2(),
+                'city'       => $order->get_billing_city(),
+                'state'      => $order->get_billing_state(),
+                'country'    => $order->get_billing_country(),
+                'zip'        => $order->get_billing_postcode(),
+                'list_id'    => $this->settings['woocommerce_list_id'],
+            )
+        );
     }
 }
