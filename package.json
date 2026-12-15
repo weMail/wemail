@@ -1,6 +1,6 @@
 {
   "name": "wemail",
-  "version": "2.1.9",
+  "version": "2.1.10",
   "description": "Send Beautiful Email Newsletters with WordPress",
   "scripts": {
     "build": "node build",

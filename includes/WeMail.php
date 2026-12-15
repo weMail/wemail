@@ -23,7 +23,7 @@ final class WeMail {
      *
      * @var string
      */
-    public $version = '2.1.9';
+    public $version = '2.1.10';
 
     /**
      * DB version

@@ -4,7 +4,7 @@ Donate link: https://getwemail.io
 Tags: newsletters, email newsletter, autoresponder, email automation, drip email
 Requires at least: 5.6
 Tested up to: 7.1
-Stable tag: 2.1.9
+Stable tag: 2.1.10
 Requires PHP: 7.4
 License: GPLv2 or later
 License URL: https://www.gnu.org/licenses/gpl-2.0.html
@@ -317,6 +317,9 @@ weMail development repository on [GitHub](https://github.com/weDevsOfficial/wema
 
 
 == Changelog ==
+= v2.1.10 - (15th Dec, 2026) =
+* Fix: the WooCommerce checkout signup checkbox now shows on stores that use the block checkout (the default since WooCommerce 8.3), and ticking it subscribes the buyer to the chosen list. Needs WooCommerce 8.9 or later
+
 = v2.1.9 - (11th Nov, 2026) =
 * Fix: campaigns written in the Writing Focused Editor now keep their links and formatting when saved and sent, instead of links turning into plain text
 * Fix: in the Writing Focused Editor, numbers stay exactly as typed (19.99 was being saved as 19) and code blocks keep their line breaks
