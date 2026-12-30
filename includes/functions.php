@@ -2,6 +2,7 @@
 
 // don't call the file directly
 use WeDevs\WeMail\Admin\Elementor\FormAction;
+use WeDevs\WeMail\Core\Form\Form;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -231,13 +232,12 @@ function wemail_form( $id, $array = false ) {
     if ( is_array( $id ) ) {
         $form = $id;
     } else {
-        $form = wp_cache_get( 'wf_' . $id );
+        $form = wp_cache_get( 'wf_' . $id, Form::CACHE_GROUP );
         if ( false === $form ) {
             $form = wemail()->form->get( $id );
-            wp_cache_set(
-                'wf_' . $id,
-                $form
-            );
+            // Every write clears this copy. The expiry covers a page view that
+            // read the form just before a write and stores it just after.
+            wp_cache_set( 'wf_' . $id, $form, Form::CACHE_GROUP, HOUR_IN_SECONDS );
         }
     }
 
