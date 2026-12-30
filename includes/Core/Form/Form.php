@@ -9,6 +9,14 @@ class Form {
     use Singleton;
 
     /**
+     * Object cache group of the forms wemail_form() shows.
+     *
+     * Up to 2.1.10 the copies were in the default group, with no expiry and
+     * never cleared. They must not be read again, so don't go back to it.
+     */
+    const CACHE_GROUP = 'wemail_forms';
+
+    /**
      * Get paginated list of forms
      *
      * @since 1.0.0
@@ -126,13 +134,28 @@ class Form {
     public function create( $data ) {
         global $wpdb;
 
-        $data = $this->fillable_check( $data, array( 'id', 'name', 'template', 'settings', 'type' ) );
+        $data = $this->fillable_check(
+            $data,
+            array( 'id', 'name', 'template', 'settings', 'type', 'status', 'deleted_at' )
+        );
+
+        // With no status the column default applies: the form is on.
+        if ( isset( $data['status'] ) ) {
+            $data['status'] = wemail_validate_boolean( $data['status'] ) ? 1 : 0;
+        } else {
+            unset( $data['status'] );
+        }
 
         $data = array_merge( $data, array( 'plugin_version' => wemail()->version ) );
 
         $this->to_json_string( $data );
 
-        return $wpdb->insert( $this->get_table(), $data );
+        $inserted = $wpdb->insert( $this->get_table(), $data );
+
+        // A page opened before the form was here has cached "not found".
+        $this->clear_cache( isset( $data['id'] ) ? $data['id'] : array() );
+
+        return $inserted;
     }
 
     /**
@@ -180,7 +203,11 @@ class Form {
         $placeholders = implode( ', ', array_fill( 0, count( $ids ), '%s' ) );
         $values = array_merge( array_values( $data ), $ids );
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- column names from a hardcoded whitelist, values prepared
-        return $wpdb->query( $wpdb->prepare( "UPDATE {$this->get_table()} SET {$attrs} WHERE `id` IN ($placeholders)", $values ) );
+        $updated = $wpdb->query( $wpdb->prepare( "UPDATE {$this->get_table()} SET {$attrs} WHERE `id` IN ($placeholders)", $values ) );
+
+        $this->clear_cache( $ids );
+
+        return $updated;
     }
 
     /**
@@ -205,7 +232,11 @@ class Form {
 
         $placeholders = implode( ', ', array_fill( 0, count( $ids ), '%s' ) );
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from a fixed prefix, values prepared
-        return $wpdb->query( $wpdb->prepare( "DELETE FROM {$this->get_table()} WHERE `id` IN ($placeholders)", $ids ) );
+        $deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$this->get_table()} WHERE `id` IN ($placeholders)", $ids ) );
+
+        $this->clear_cache( $ids );
+
+        return $deleted;
     }
 
     /**
@@ -306,6 +337,17 @@ class Form {
         }
 
         return $forms;
+    }
+
+    /**
+     * Clear the cached copies wemail_form() keeps
+     *
+     * @param string|string[] $ids
+     */
+    protected function clear_cache( $ids ) {
+        foreach ( (array) $ids as $id ) {
+            wp_cache_delete( 'wf_' . $id, self::CACHE_GROUP );
+        }
     }
 
     /**
