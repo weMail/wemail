@@ -134,7 +134,17 @@ class Form {
     public function create( $data ) {
         global $wpdb;
 
-        $data = $this->fillable_check( $data, array( 'id', 'name', 'template', 'settings', 'type' ) );
+        $data = $this->fillable_check(
+            $data,
+            array( 'id', 'name', 'template', 'settings', 'type', 'status', 'deleted_at' )
+        );
+
+        // With no status the column default applies: the form is on.
+        if ( isset( $data['status'] ) ) {
+            $data['status'] = wemail_validate_boolean( $data['status'] ) ? 1 : 0;
+        } else {
+            unset( $data['status'] );
+        }
 
         $data = array_merge( $data, array( 'plugin_version' => wemail()->version ) );
 
